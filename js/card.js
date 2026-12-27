@@ -2,6 +2,7 @@
 import { h, copyText } from "./dom.js";
 import { periodText } from "./dates.js";
 import { errorText } from "./errors.js";
+import { fileUrl } from "./backend.js";
 
 const CHEERS = [
   "أحسنت! خطوة صغيرة وأثر يبقى.",
@@ -24,6 +25,25 @@ function linkLabel(link) {
     const host = new URL(link).hostname.replace(/^www\./, "");
     return host === "quran.com" ? "القراءة على quran.com" : `فتح الرابط (${host})`;
   } catch { return "فتح الرابط"; }
+}
+
+const youtubeId = url =>
+  url.match(/^https:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)([\w-]{11})/)?.[1];
+
+// فيديو YouTube يُحمّل داخل الصفحة بعد الضغط فقط، وغيره يُفتح في موقعه
+function videoBlock(url) {
+  const id = youtubeId(url);
+  if (!id) return h("a", { className: "source-link", href: url, target: "_blank", rel: "noopener" }, "مشاهدة الفيديو");
+  const box = h("div", {}, h("button", {
+    className: "btn btn-quiet btn-video", type: "button",
+    onclick: () => box.replaceChildren(h("iframe", {
+      className: "video", title: "فيديو", allowFullscreen: true,
+      allow: "encrypted-media; picture-in-picture; fullscreen",
+      referrerPolicy: "strict-origin-when-cross-origin",
+      src: `https://www.youtube-nocookie.com/embed/${id}`
+    }))
+  }, "مشاهدة الفيديو"));
+  return box;
 }
 
 // options: { total, done, past, preview, single, onComplete(id) }
@@ -93,6 +113,9 @@ export function createCard(item, options = {}) {
     item.details && h("p", { className: "details" }, item.details),
     item.text && h("p", { className: "sacred" }, item.text),
     item.link && h("a", { className: "source-link", href: item.link, target: "_blank", rel: "noopener" }, linkLabel(item.link)),
+    item.video && videoBlock(item.video),
+    item.files?.length > 0 && h("ul", { className: "files" }, item.files.map(f => h("li", {},
+      f.path ? h("a", { href: fileUrl(f.path), target: "_blank", rel: "noopener" }, f.name) : f.name))),
     item.source && h("p", { className: "source" }, `المصدر: ${item.source}`),
     past && h("p", { className: "still-open" }, "انتهت مدته، وما زال بإمكانك إتمامه."),
     h("div", { className: "actions" }, button, counter),

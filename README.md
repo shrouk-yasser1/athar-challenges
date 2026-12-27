@@ -9,7 +9,7 @@
 | `index.html` | ورد اليوم والتحديات الحالية |
 | `past.html` | التحديات السابقة والبحث |
 | `item.html?id=…` | صفحة الورد أو التحدي الواحد |
-| `admin.html` | صفحة الإدارة |
+| `admin.html` | صفحة الأدمن، بكلمة مرور |
 | `js/config.js` | إعدادات مشروع Supabase |
 | `supabase.sql` | الجداول وقواعد الحماية، يُشغّل في Supabase ← SQL Editor |
 

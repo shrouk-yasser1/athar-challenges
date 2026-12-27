@@ -60,6 +60,12 @@ h2 { font-size: 1.35rem; color: var(--green); margin-bottom: 1rem; }
 .details { margin-top: .4rem; white-space: pre-line; }
 .sacred { font: 400 1.5rem/2.1 Amiri, "Traditional Arabic", serif; white-space: pre-line; margin-top: .9rem; }
 .source-link { display: inline-block; margin-top: .5rem; padding-block: .35rem; font-weight: 500; }
+.btn-video { margin-top: .75rem; }
+.video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 10px; margin-top: .9rem; }
+.files { margin: .6rem 0 0; padding-inline-start: 1.25rem; }
+.files:empty { display: none; }
+.files li::marker { color: var(--gold); }
+.files a { display: inline-block; padding-block: .3rem; font-weight: 500; }
 .source, .still-open { color: var(--muted); font-size: .95rem; margin-top: .35rem; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.1rem; margin-top: 1.25rem; }
 .counter { font-weight: 500; }

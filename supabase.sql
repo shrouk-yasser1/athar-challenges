@@ -16,6 +16,18 @@ returns text language sql immutable set search_path = '' as $$
     '\s+', ' ', 'g'));
 $$;
 
+-- المستندات المرفقة: 5 على الأكثر، ولكل منها اسم ومسار داخل مساحة التخزين
+create or replace function public.valid_files(files jsonb)
+returns boolean language sql immutable set search_path = '' as $$
+  select case when jsonb_typeof(files) <> 'array' then false
+    else jsonb_array_length(files) <= 5 and not exists (
+      select 1 from jsonb_array_elements(files) f
+      where jsonb_typeof(f) <> 'object'
+        or coalesce(char_length(f ->> 'name'), 0) not between 1 and 200
+        or coalesce(f ->> 'path', '') !~ '^[0-9a-f-]{36}\.[a-z0-9]{2,5}$')
+  end;
+$$;
+
 create table if not exists public.items (
   id text primary key,
   type text not null check (type in ('wird', 'challenge')),
@@ -40,6 +52,10 @@ create table if not exists public.items (
     or (type = 'challenge' and id ~ '^c[0-9]{3,}$')
   )
 );
+alter table public.items add column if not exists video text not null default ''
+  check (video = '' or video ~ '^https://.+');
+alter table public.items add column if not exists files jsonb not null default '[]'
+  check (public.valid_files(files));
 create index if not exists items_end_date on public.items (end_date desc, id desc);
 create index if not exists items_start_date on public.items (start_date desc, id desc);
 
@@ -141,14 +157,14 @@ revoke all on private.admins from public, anon, authenticated;
 
 grant usage on schema public to anon, authenticated;
 grant select on public.items, public.counters to anon, authenticated;
-grant insert (id, type, title, details, body, link, source, start_date, end_date, hidden),
-      update (title, details, body, link, source, start_date, end_date, hidden)
+grant insert (id, type, title, details, body, link, source, video, files, start_date, end_date, hidden),
+      update (title, details, body, link, source, video, files, start_date, end_date, hidden)
   on public.items to authenticated;
 
 revoke all on function public.complete_item(text), public.is_admin(),
-  public.cairo_today(), public.normalize_arabic(text) from public, anon, authenticated;
+  public.cairo_today(), public.normalize_arabic(text), public.valid_files(jsonb) from public, anon, authenticated;
 grant execute on function public.complete_item(text) to authenticated;
-grant execute on function public.is_admin(), public.cairo_today(), public.normalize_arabic(text)
+grant execute on function public.is_admin(), public.cairo_today(), public.normalize_arabic(text), public.valid_files(jsonb)
   to anon, authenticated;
 
 -- الزائر يرى الظاهر الذي بدأ موعده بتوقيت القاهرة، والإدارة ترى الكل
@@ -171,4 +187,36 @@ create policy "read counters" on public.counters for select to anon, authenticat
 -- لا توجد صلاحية حذف لأي أحد، ولا صلاحية مباشرة على الإتمامات،
 -- ولا تعديل مباشر للعدّادات، حتى لحساب الإدارة.
 
+-- ───────── مساحة المستندات ─────────
+-- أي زائر يفتح المستند من رابطه، والأدمن فقط يرفع. الحد 10 ميجابايت للملف.
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('attachments', 'attachments', true, 10485760, array[
+  'application/pdf', 'image/jpeg', 'image/png', 'image/webp',
+  'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-powerpoint', 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])
+on conflict (id) do update set public = excluded.public,
+  file_size_limit = excluded.file_size_limit, allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists "admin uploads attachments" on storage.objects;
+create policy "admin uploads attachments" on storage.objects for insert to authenticated
+  with check (bucket_id = 'attachments' and (select public.is_admin()));
+
+drop policy if exists "admin reads attachments" on storage.objects;
+create policy "admin reads attachments" on storage.objects for select to authenticated
+  using (bucket_id = 'attachments' and (select public.is_admin()));
+
 notify pgrst, 'reload schema';
+
+-- ───────── حساب الأدمن ─────────
+-- يُنشأ الحساب أولًا من Authentication ← Users، وكلمة مروره محفوظة مشفّرة هناك فقط.
+insert into private.admins (user_id)
+  select id from auth.users
+  where email = 'athar-admin@example.com' and email_confirmed_at is not null
+  on conflict do nothing;
+
+select case when exists (
+    select 1 from private.admins a join auth.users u on u.id = a.user_id
+    where u.email = 'athar-admin@example.com')
+  then 'تم: كل شيء جاهز وحساب الأدمن مفعّل'
+  else 'ناقص: لم يُنشأ حساب athar-admin@example.com بعد' end as "النتيجة";

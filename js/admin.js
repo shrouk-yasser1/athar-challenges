@@ -11,6 +11,15 @@ const dialog = document.getElementById("dialog");
 const signOutButton = document.getElementById("sign-out");
 const MAX_DAYS = 180;
 const BATCH = 20;
+const MAX_FILES = 5;
+const MAX_MB = 10;
+const FILE_TYPES = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  doc: "application/msword", docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  ppt: "application/vnd.ms-powerpoint", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  xls: "application/vnd.ms-excel", xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+};
+const extension = name => name.split(".").pop().toLowerCase();
 let state;   // { today, items: Map, earlier: عدد السابق المحمّل, more }
 
 const button = (text, onclick, kind = "btn-quiet") =>
@@ -38,15 +47,34 @@ function ask(title, text, yes, no = "إلغاء") {
 }
 
 // ───────── الدخول ─────────
-function showSignIn(problem = "") {
-  const status = h("p", { className: "message bad", role: "alert" }, problem);
-  app.replaceChildren(h("div", { className: "panel center" },
-    h("h1", {}, "دخول الإدارة"),
-    h("p", {}, "الدخول بحساب Google الخاص بإدارة الموقع."),
-    button("الدخول بحساب Google", async () => {
-      status.textContent = "";
-      try { await data.signIn(); } catch (e) { status.textContent = adminError(e); }
-    }, ""), status));
+function showSignIn() {
+  const status = h("p", { className: "message bad", role: "alert" });
+  const password = h("input", { type: "password", dir: "ltr", autocomplete: "current-password", required: true });
+  const show = h("button", {
+    className: "link-btn", type: "button",
+    onclick: () => {
+      const hidden = password.type === "password";
+      password.type = hidden ? "text" : "password";
+      show.textContent = hidden ? "إخفاء كلمة المرور" : "إظهار كلمة المرور";
+    }
+  }, "إظهار كلمة المرور");
+  const enter = h("button", { className: "btn", type: "submit" }, "دخول");
+  const form = h("form", { className: "panel", noValidate: true },
+    h("h1", {}, "دخول الأدمن"),
+    h("p", {}, "هذه الصفحة للأدمن فقط، لإضافة الأوراد والتحديات."),
+    field("كلمة المرور", password), show, status, enter);
+  form.addEventListener("submit", async ev => {
+    ev.preventDefault();
+    if (enter.disabled) return;
+    if (!password.value) { status.textContent = "نرجو كتابة كلمة المرور."; return; }
+    enter.disabled = true;
+    status.textContent = "";
+    try { await data.signIn(password.value); } catch (e) {
+      status.textContent = e.code === "invalid_credentials" ? "كلمة المرور غير صحيحة." : adminError(e);
+    }
+    enter.disabled = false;
+  });
+  app.replaceChildren(form);
 }
 
 function showNotAdmin(user) {
@@ -54,7 +82,6 @@ function showNotAdmin(user) {
   const sql = `insert into private.admins (user_id) values ('${user.id}');`;
   app.replaceChildren(h("div", { className: "panel center" },
     h("h1", {}, "هذا الحساب ليس حساب الإدارة"),
-    h("p", {}, user.email),
     h("p", {}, "إن كنت من يدير الموقع، فهذا هو السطر المطلوب تشغيله مرة واحدة في Supabase داخل SQL Editor:"),
     h("code", { className: "uid", dir: "ltr" }, sql),
     button("نسخ السطر", async () => {
@@ -170,10 +197,10 @@ async function edit(item) {
 }
 
 function copy(item) {
-  const { type, title, details, text, link, source } = item;
+  const { type, title, details, text, link, source, video, files } = item;
   const length = daysBetween(item.startDate, item.endDate).length - 1;
   const startDate = type === "wird" ? firstFreeWirdDay() : state.today;
-  showForm({ type, title, details, text, link, source, startDate, endDate: addDays(startDate, length) }, { copied: true });
+  showForm({ type, title, details, text, link, source, video, files, startDate, endDate: addDays(startDate, length) }, { copied: true });
 }
 
 async function toggleHidden(item) {
@@ -204,6 +231,25 @@ function showForm(item, { editing, copied } = {}) {
   const text = h("textarea", { value: value("text"), rows: 4, maxLength: 10000, className: "sacred-input" });
   const link = h("input", { value: value("link"), type: "url", dir: "ltr", placeholder: "https://" });
   const source = h("input", { value: value("source"), maxLength: 500 });
+  const video = h("input", { value: value("video"), type: "url", dir: "ltr", placeholder: "https://" });
+  // المرفوع سابقًا: { name, path }، والجديد: { name, file } ويُرفع عند الحفظ
+  let files = [...(item.files || [])];
+  const fileList = h("ul", { className: "files" });
+  const fileInput = h("input", { type: "file", multiple: true, accept: Object.keys(FILE_TYPES).map(x => `.${x}`).join(",") });
+  const showFiles = () => fileList.replaceChildren(...files.map(f => h("li", {}, f.name, " ",
+    h("button", { className: "link-btn", type: "button", onclick: () => { files = files.filter(x => x !== f); showFiles(); } }, "إزالة"))));
+  showFiles();
+  fileInput.addEventListener("change", () => {
+    status.textContent = "";
+    for (const file of fileInput.files) {
+      if (!FILE_TYPES[extension(file.name)]) status.textContent = `نوع الملف «${file.name}» غير مدعوم. المتاح: PDF وWord وPowerPoint وExcel والصور.`;
+      else if (file.size > MAX_MB * 1024 * 1024) status.textContent = `الملف «${file.name}» أكبر من ${MAX_MB} ميجابايت.`;
+      else if (files.length >= MAX_FILES) status.textContent = `أقصى عدد هو ${MAX_FILES} ملفات.`;
+      else files.push({ name: file.name, file: new File([file], file.name, { type: FILE_TYPES[extension(file.name)] }) });
+    }
+    fileInput.value = "";
+    showFiles();
+  });
   const startDate = h("input", { value: value("startDate"), type: "date", required: true, disabled: editing && wird });
   const endDate = h("input", { value: value("endDate"), type: "date", required: true });
   const status = h("p", { className: "message bad", role: "alert" });
@@ -212,7 +258,8 @@ function showForm(item, { editing, copied } = {}) {
 
   const read = () => ({
     ...item, title: title.value.trim(), details: details.value.trim(), text: text.value.trim(),
-    link: link.value.trim(), source: source.value.trim(), hidden: item.hidden || false,
+    link: link.value.trim(), source: source.value.trim(),
+    video: video.value.trim(), files, hidden: item.hidden || false,
     startDate: startDate.value, endDate: wird ? startDate.value : endDate.value
   });
   const problem = d => {
@@ -220,7 +267,8 @@ function showForm(item, { editing, copied } = {}) {
     if (!d.startDate || !d.endDate) return "التاريخ مطلوب.";
     if (d.endDate < d.startDate) return "تاريخ النهاية يجب أن يكون بعد تاريخ البداية أو في اليوم نفسه.";
     if (daysBetween(d.startDate, d.endDate).length > MAX_DAYS) return `أطول مدة للتحدي هي ${MAX_DAYS} يومًا.`;
-    if (d.link && !/^https:\/\/[^\s]+\.[^\s]+$/.test(d.link)) return "الرابط يجب أن يبدأ بـ https://";
+    for (const [name, url] of [["الرابط", d.link], ["رابط الفيديو", d.video]])
+      if (url && !/^https:\/\/[^\s]+\.[^\s]+$/.test(url)) return `${name} يجب أن يبدأ بـ https://`;
     return "";
   };
 
@@ -235,6 +283,9 @@ function showForm(item, { editing, copied } = {}) {
     field("التفاصيل", details),
     field("نص (اختياري)", text, "يظهر بخط Amiri. نرجو نسخه من مصدر موثوق ومراجعته."),
     field("رابط (اختياري)", link),
+    field("لينك فيديو (اختياري)", video, "فيديو YouTube يعمل داخل الموقع، وأي فيديو آخر يُفتح في موقعه."),
+    field("مستندات (اختياري)", fileInput, `PDF أو Word أو PowerPoint أو Excel أو صور. حتى ${MAX_FILES} ملفات، وكل ملف حتى ${MAX_MB} ميجابايت.`),
+    fileList,
     field("المصدر (اختياري)", source),
     status,
     h("div", { className: "row" }, save,
@@ -255,15 +306,16 @@ function showForm(item, { editing, copied } = {}) {
     status.textContent = problem(d);
     if (status.textContent || save.disabled) return;
     save.disabled = true;
+    save.textContent = files.some(f => f.file) ? "جارٍ رفع الملفات…" : "جارٍ الحفظ…";
     try {
+      // كل ملف يُرفع يأخذ مساره فورًا، فلا يُرفع مرتين لو أُعيدت المحاولة
+      for (const [i, f] of files.entries()) if (f.file) files[i] = await data.uploadFile(f.file);
+      d.files = files;
       if (editing) {
         // ربما أتمّه أحد أثناء الكتابة
         const now = (await data.fetchOne(d.id)).total;
         if (now > 0 && !total && !await ask("تنبيه قبل الحفظ",
-          `${totalText(now)} أثناء التعديل. الحفظ سيغيّر ما يراه الجميع، والعدد لن يتغير.`, "حفظ")) {
-          save.disabled = false;
-          return;
-        }
+          `${totalText(now)} أثناء التعديل. الحفظ سيغيّر ما يراه الجميع، والعدد لن يتغير.`, "حفظ")) return;
         await data.updateItem(d);
         d.total = now;
       } else {
@@ -276,7 +328,9 @@ function showForm(item, { editing, copied } = {}) {
     } catch (e) {
       console.error(e);
       status.textContent = adminError(e);
+    } finally {
       save.disabled = false;
+      save.textContent = editing ? "حفظ التعديل" : "حفظ";
     }
   });
   app.replaceChildren(form);
@@ -343,12 +397,11 @@ async function boot() {
     return;
   }
   signOutButton.addEventListener("click", () => data.leave());
-  const problem = data.signInProblem();
   data.onUser(user => {
     if (currentUser !== undefined && currentUser?.id === user?.id) return;   // تجديد الجلسة فقط
     currentUser = user;
     signOutButton.hidden = !user;
-    if (user) start(); else showSignIn(problem);
+    if (user) start(); else showSignIn();
   });
 }
 boot();

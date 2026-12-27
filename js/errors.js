@@ -1,6 +1,7 @@
 // رسائل واضحة بالعربية بدل الرسائل التقنية
 export function errorText(e) {
   const { code = "", status, message = "" } = e || {};
+  if (/exceeded the maximum allowed size/i.test(message)) return "الملف أكبر من الحد المسموح.";
   if (status === 402 || /quota|exceed.*(limit|usage)/i.test(message))
     return "وصل الموقع إلى حد الاستخدام المجاني. نرجو المحاولة لاحقًا.";
   if (status === 429 || /rate_limit/.test(code))

@@ -5,4 +5,7 @@
 export const supabaseUrl = "https://ciwspgondfjikfjsbcoe.supabase.co";
 export const supabaseKey = "sb_publishable_dDg4Io0TWfYkF5v0UDxQrw_dIP2lMnO";
 
+// البريد الداخلي لحساب الأدمن. ليس بريدًا حقيقيًا، وكلمة المرور لا تُكتب في أي ملف.
+export const adminEmail = "athar-admin@example.com";
+
 export const isConfigured = supabaseUrl.startsWith("https://");

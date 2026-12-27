@@ -1,24 +1,18 @@
 // بيانات صفحة الإدارة. جلسة الإدارة محفوظة باسم مستقل، فتسجيل الدخول هنا
 // لا يغيّر جلسة الزائر المجهولة في المتصفح نفسه.
 import { makeClient, run, toItem, COLUMNS } from "./backend.js";
-
-const problemInUrl = new URLSearchParams(location.search).get("error_description")
-  || new URLSearchParams(location.hash.slice(1)).get("error_description");
+import { adminEmail } from "./config.js";
 
 let db;
 export async function connect() {
-  db ??= await makeClient({ storageKey: "athar-admin", detectSessionInUrl: true, flowType: "pkce" });
+  db ??= await makeClient({ storageKey: "athar-admin", detectSessionInUrl: false });
 }
 const items = () => db.from("items").select(COLUMNS);
 
-export const signInProblem = () => problemInUrl ? "لم يكتمل الدخول. نرجو المحاولة مرة أخرى." : "";
 // setTimeout: لا يجوز استدعاء قاعدة البيانات من داخل إشعار الجلسة مباشرة
 export const onUser = callback => db.auth.onAuthStateChange((event, session) =>
   setTimeout(() => callback(session?.user ?? null), 0));
-export const signIn = () => run(db.auth.signInWithOAuth({
-  provider: "google",
-  options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: "select_account" } }
-}));
+export const signIn = password => run(db.auth.signInWithPassword({ email: adminEmail, password }));
 export const leave = () => db.auth.signOut({ scope: "local" });
 export const isAdmin = () => run(db.rpc("is_admin"));
 
@@ -46,6 +40,7 @@ export async function nextChallengeId() {
 
 const toRow = item => ({
   title: item.title, details: item.details, body: item.text, link: item.link, source: item.source,
+  video: item.video || "", files: item.files || [],
   start_date: item.startDate, end_date: item.endDate, hidden: item.hidden
 });
 
@@ -55,3 +50,10 @@ export const createItem = item => run(db.from("items").insert({ id: item.id, typ
 // single() يجعل التعديل المرفوض خطأً واضحًا بدل نجاح صامت. والعدّاد في جدول منفصل لا يتأثر.
 export const updateItem = item => run(db.from("items").update(toRow(item)).eq("id", item.id).select("id").single());
 export const setHidden = (id, hidden) => run(db.from("items").update({ hidden }).eq("id", id).select("id").single());
+
+// يرفع مستندًا ويعيد { name, path }. المسار عشوائي، فلا يمكن تخمين رابط مستند لم يُنشر بعد.
+export async function uploadFile(file) {
+  const path = `${crypto.randomUUID()}.${file.name.split(".").pop().toLowerCase()}`;
+  await run(db.storage.from("attachments").upload(path, file, { cacheControl: "31536000", contentType: file.type }));
+  return { name: file.name.slice(-200), path };
+}

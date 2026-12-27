@@ -24,10 +24,12 @@ export async function run(request) {
   return data;
 }
 
-export const COLUMNS = "id,type,title,details,body,link,source,start_date,end_date,hidden,counters(total)";
+export const COLUMNS = "id,type,title,details,body,link,source,video,files,start_date,end_date,hidden,counters(total)";
 
 export const toItem = r => ({
   id: r.id, type: r.type, title: r.title, details: r.details, text: r.body, link: r.link,
-  source: r.source, startDate: r.start_date, endDate: r.end_date, hidden: r.hidden,
+  source: r.source, video: r.video, files: r.files, startDate: r.start_date, endDate: r.end_date, hidden: r.hidden,
   total: r.counters?.total ?? 0
 });
+
+export const fileUrl = path => `${supabaseUrl}/storage/v1/object/public/attachments/${path}`;
