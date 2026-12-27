@@ -1,0 +1,88 @@
+:root {
+  --green: #1F5C4A;
+  --green-dark: #17473A;
+  --green-soft: #E3ECE4;
+  --beige: #F7F1E5;
+  --paper: #FFFDF8;
+  --gold: #C49A4A;
+  --gold-text: #7A5A1E;
+  --ink: #24302B;
+  --muted: #5B6660;
+  --line: #E6DCC8;
+  --bad: #9A3324;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--beige);
+  color: var(--ink);
+  font: 400 1.0625rem/1.75 Tajawal, "Segoe UI", Tahoma, sans-serif;
+  overflow-wrap: anywhere;
+}
+a { color: var(--green); }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3 { line-height: 1.45; text-wrap: balance; }
+button, input, textarea, select { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr-only { position: fixed; opacity: 0; pointer-events: none; }
+
+.site-head, main, .site-foot { max-width: 42rem; margin-inline: auto; padding-inline: 1.25rem; }
+.site-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; flex-wrap: wrap; padding-block: 1rem; }
+.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.5rem; font-weight: 700; text-decoration: none; }
+nav { display: flex; gap: 1.25rem; }
+nav a { text-decoration: none; padding-block: .5rem; border-bottom: 2px solid transparent; }
+nav a[aria-current] { font-weight: 700; border-color: var(--gold); }
+
+.hero {
+  background: var(--green) url("pattern.svg") center / 96px;
+  color: #fff;
+  text-align: center;
+  padding: 2.75rem 1.25rem;
+}
+.hero h1 { font-size: clamp(1.6rem, 6.5vw, 2.25rem); }
+.hero p { margin-top: .5rem; min-height: 1.75em; color: #E9DFC9; }
+
+main { padding-block: 2.25rem 3rem; }
+section + section { margin-top: 3rem; }
+h2 { font-size: 1.35rem; color: var(--green); margin-bottom: 1rem; }
+.page-title { font-size: 1.75rem; color: var(--green); }
+.lead { color: var(--muted); margin-top: .25rem; }
+
+.cards { display: grid; gap: 1.25rem; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem 1.25rem; }
+.card-wird { border-color: var(--gold); }
+.period { color: var(--muted); font-size: .95rem; }
+.kind { display: inline-block; color: var(--gold-text); font-weight: 700; margin-inline-end: .6rem; }
+.card-title { font-size: 1.4rem; margin-top: .15rem; }
+.card-title a { color: inherit; text-decoration: none; }
+.card-title a:hover { text-decoration: underline; }
+.details { margin-top: .4rem; white-space: pre-line; }
+.sacred { font: 400 1.5rem/2.1 Amiri, "Traditional Arabic", serif; white-space: pre-line; margin-top: .9rem; }
+.source-link { display: inline-block; margin-top: .5rem; padding-block: .35rem; font-weight: 500; }
+.source, .still-open { color: var(--muted); font-size: .95rem; margin-top: .35rem; }
+.actions { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem 1.1rem; margin-top: 1.25rem; }
+.counter { font-weight: 500; }
+.message { margin-top: .75rem; }
+.message:empty { display: none; }
+.message.ok { color: var(--green); font-weight: 500; }
+.message.bad { color: var(--bad); }
+.shares { display: flex; flex-wrap: wrap; gap: 0 1.5rem; margin-top: .9rem; border-top: 1px solid var(--line); padding-top: .5rem; }
+.share, .link-btn { background: none; border: 0; padding: .55rem 0; color: var(--green); font-size: .95rem; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+
+.btn { min-height: 48px; padding: .55rem 1.5rem; border-radius: 10px; border: 1.5px solid var(--green); background: var(--green); color: #fff; font-weight: 700; cursor: pointer; }
+.btn:hover { background: var(--green-dark); }
+.btn:disabled { opacity: .65; cursor: progress; }
+.btn-done { min-width: 7.5rem; }
+.btn-done.is-done { background: var(--green-soft); color: var(--green); }
+.btn-quiet { background: transparent; color: var(--green); }
+.btn-quiet:hover { background: var(--green-soft); }
+
+.empty, .loading, .notice { text-align: center; color: var(--muted); padding: 2rem 1rem; border: 1px dashed #CDBf9F; border-radius: 14px; }
+.loading { border-color: transparent; }
+.notice .btn { margin-top: 1rem; }
+.search { display: block; margin-block: 1.5rem; }
+.search span { font-weight: 500; }
+.search input { display: block; width: 100%; min-height: 48px; margin-top: .3rem; padding: .5rem 1rem; border: 1px solid #A99C7F; border-radius: 10px; background: #fff; }
+.list-foot { text-align: center; margin-top: 1.5rem; }
+.site-foot { color: var(--muted); font-size: .9rem; text-align: center; padding-block: 1.5rem 2.5rem; border-top: 1px solid var(--line); }
